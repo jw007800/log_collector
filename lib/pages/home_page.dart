@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:file_picker/file_picker.dart';
 import '../models/app_config.dart';
 import '../models/device_info.dart';
 import '../services/device_monitor.dart';
 import '../services/log_collector.dart';
 import 'wizard_page.dart';
 import 'settings_page.dart';
+import 'log_analysis_page.dart';
 
 class HomePage extends StatefulWidget {
   final AppConfig config;
@@ -94,6 +96,8 @@ class _HomePageState extends State<HomePage> {
         children: [
           _buildDeviceStatus(monitor),
           const Spacer(),
+          _buildImportRow(),
+          const SizedBox(height: 16),
           if (monitor.status == DeviceStatus.connected)
             _buildCollectButton(monitor, collector),
           if (monitor.status == DeviceStatus.disconnected)
@@ -322,6 +326,39 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Widget _buildImportRow() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        OutlinedButton.icon(
+          onPressed: _importAndAnalyze,
+          icon: const Icon(Icons.file_open_outlined, size: 18),
+          label: const Text('Import Logs'),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _importAndAnalyze() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['zip'],
+      dialogTitle: 'Select Log ZIP File',
+    );
+    if (result == null || result.files.isEmpty) return;
+    final path = result.files.single.path;
+    if (path == null || !mounted) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => LogAnalysisPage(logPath: path)),
+    );
+  }
+
   Future<void> _scanFiles(DeviceMonitor monitor, LogCollectorService collector) async {
     final device = monitor.selectedDevice;
     if (device == null) return;
@@ -506,7 +543,7 @@ class _HomePageState extends State<HomePage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (result.success)
+              if (result.success) ...[
                 FilledButton.icon(
                   onPressed: () => _openOutputFolder(result.zipPath),
                   icon: const Icon(Icons.folder_open),
@@ -515,7 +552,17 @@ class _HomePageState extends State<HomePage> {
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                   ),
                 ),
-              const SizedBox(width: 16),
+                const SizedBox(width: 12),
+                FilledButton.tonalIcon(
+                  onPressed: () => _analyzeCollectedLogs(result.zipPath),
+                  icon: const Icon(Icons.analytics_outlined),
+                  label: const Text('Analyze Logs'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 12),
               OutlinedButton.icon(
                 onPressed: () => collector.clearResult(),
                 icon: const Icon(Icons.arrow_back),
@@ -541,6 +588,14 @@ class _HomePageState extends State<HomePage> {
       logPath: widget.config.logPath,
       outputDir: widget.config.outputDir,
       filterDate: _selectedDate,
+    );
+  }
+
+  void _analyzeCollectedLogs(String? zipPath) {
+    if (zipPath == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => LogAnalysisPage(logPath: zipPath)),
     );
   }
 
