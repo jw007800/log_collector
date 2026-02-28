@@ -1,0 +1,80 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - run: flutter pub get
+
+      - run: flutter build macos --release
+
+      - name: Sign bundled ADB
+        run: |
+          ADB_PATH="build/macos/Build/Products/Release/log_collector.app/Contents/Resources/adb"
+          if [ -f "$ADB_PATH" ]; then
+            xattr -cr "$ADB_PATH"
+            codesign --force --sign - "$ADB_PATH"
+          fi
+
+      - name: Package macOS app
+        run: |
+          cd build/macos/Build/Products/Release
+          zip -r -y ../../../../../log_collector-macos.zip log_collector.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: log_collector-macos
+          path: log_collector-macos.zip
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - run: flutter pub get
+
+      - run: flutter build windows --release
+
+      - name: Package Windows app
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "log_collector-windows.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: log_collector-windows
+          path: log_collector-windows.zip
+
+  release:
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/log_collector-macos/log_collector-macos.zip
+            artifacts/log_collector-windows/log_collector-windows.zip
+          generate_release_notes: true
