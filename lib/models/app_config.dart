@@ -7,6 +7,14 @@ class AppConfig {
   static const _keyPackageName = 'package_name';
   static const _keyLogPath = 'log_path';
 
+  static const packageOptions = [
+    'ai.restosuite.pos.handled.adyen',
+    'ai.restosuite.pos.handled',
+  ];
+  static const packageLabels = [
+    '点菜宝 (Adyen)',
+    '点菜宝 (标准版)',
+  ];
   static const defaultPackageName = 'ai.restosuite.pos.handled.adyen';
   static const defaultLogPath = 'app_flutter/resto-log-sdk/pos-handheld';
 

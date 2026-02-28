@@ -12,7 +12,7 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   late TextEditingController _outputDirController;
-  late TextEditingController _packageNameController;
+  late String _selectedPackageName;
   late TextEditingController _logPathController;
   bool _saved = false;
 
@@ -20,14 +20,15 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _outputDirController = TextEditingController(text: widget.config.outputDir);
-    _packageNameController = TextEditingController(text: widget.config.packageName);
+    _selectedPackageName = AppConfig.packageOptions.contains(widget.config.packageName)
+        ? widget.config.packageName
+        : AppConfig.defaultPackageName;
     _logPathController = TextEditingController(text: widget.config.logPath);
   }
 
   @override
   void dispose() {
     _outputDirController.dispose();
-    _packageNameController.dispose();
     _logPathController.dispose();
     super.dispose();
   }
@@ -70,13 +71,23 @@ class _SettingsPageState extends State<SettingsPage> {
             const SizedBox(height: 28),
             _buildSection(
               title: 'Target Package Name',
-              subtitle: 'Android package name of the POS app',
-              child: TextField(
-                controller: _packageNameController,
+              subtitle: '选择设备上安装的点菜宝版本',
+              child: DropdownButtonFormField<String>(
+                value: _selectedPackageName,
                 decoration: const InputDecoration(
                   border: OutlineInputBorder(),
-                  hintText: 'ai.restosuite.pos.handled.adyen',
                 ),
+                items: List.generate(AppConfig.packageOptions.length, (i) {
+                  return DropdownMenuItem(
+                    value: AppConfig.packageOptions[i],
+                    child: Text('${AppConfig.packageLabels[i]}  (${AppConfig.packageOptions[i]})'),
+                  );
+                }),
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _selectedPackageName = value);
+                  }
+                },
               ),
             ),
             const SizedBox(height: 28),
@@ -154,7 +165,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _save() async {
     widget.config.outputDir = _outputDirController.text;
-    widget.config.packageName = _packageNameController.text;
+    widget.config.packageName = _selectedPackageName;
     widget.config.logPath = _logPathController.text;
     await widget.config.save();
     setState(() => _saved = true);
@@ -165,7 +176,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   void _resetDefaults() {
     setState(() {
-      _packageNameController.text = AppConfig.defaultPackageName;
+      _selectedPackageName = AppConfig.defaultPackageName;
       _logPathController.text = AppConfig.defaultLogPath;
     });
   }
